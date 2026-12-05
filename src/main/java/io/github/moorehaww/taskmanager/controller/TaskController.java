@@ -41,6 +41,7 @@ public class TaskController {
 	}
 
 	@PostMapping
+	@ResponseStatus(HttpStatus.CREATED) // ResponseEntity sets the status at runtime; this tells Swagger it is 201.
 	@Operation(summary = "Create a task",
 			description = "status defaults to TODO; dueDate must be today or later (UTC). Not safe to retry.")
 	public ResponseEntity<TaskResponse> create(@PathVariable Long userId,

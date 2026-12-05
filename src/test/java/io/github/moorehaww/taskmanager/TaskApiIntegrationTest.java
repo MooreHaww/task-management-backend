@@ -126,6 +126,18 @@ class TaskApiIntegrationTest {
 		assertThat(taskRepository.findByUserId(owner, Pageable.unpaged()).getTotalElements()).isZero();
 	}
 
+	@Test
+	void openApiDocumentsCreatesAs201AndJsonResponses() throws Exception {
+		mvc.perform(get("/v3/api-docs"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.paths['/api/users'].post.responses['201']").exists())
+				.andExpect(jsonPath("$.paths['/api/users'].post.responses['200']").doesNotExist())
+				.andExpect(jsonPath("$.paths['/api/users/{userId}/tasks'].post.responses['201'].content['application/json']").exists())
+				.andExpect(jsonPath("$.paths['/api/users/{userId}/tasks'].post.responses['200']").doesNotExist())
+				.andExpect(jsonPath("$.paths['/api/users/{userId}/tasks'].get.responses['200'].content['application/json']").exists())
+				.andExpect(jsonPath("$.paths['/api/users/{userId}/tasks'].get.responses['200'].content['*/*']").doesNotExist());
+	}
+
 	private long createUser() throws Exception {
 		return id(mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON)
 				.content(userJson(UUID.randomUUID() + "@example.com"))).andExpect(status().isCreated()));
