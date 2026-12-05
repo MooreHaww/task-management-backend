@@ -9,13 +9,19 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.exc.MismatchedInputException;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * Every error leaves as an RFC 9457 ProblemDetail. Spring MVC's own failures (malformed JSON, type
@@ -41,6 +47,30 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return handleExceptionInternal(ex, body, headers, status, request);
 	}
 
+	// A known field with a value Jackson cannot convert (bad enum, bad date) gets the same errors list as
+	// bean validation; JSON that cannot be parsed at all keeps the base class's plain 400.
+	@Override
+	protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		if (ex.getCause() instanceof MismatchedInputException cause && !cause.getPath().isEmpty()) {
+			String field = cause.getPath().stream()
+					.map(JacksonException.Reference::getPropertyName)
+					.filter(Objects::nonNull)
+					.collect(Collectors.joining("."));
+			ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, VALIDATION_FAILED);
+			body.setProperty("errors", List.of(new FieldErrorItem(field, invalidValueMessage(cause.getTargetType()))));
+			return handleExceptionInternal(ex, body, headers, status, request);
+		}
+		return super.handleHttpMessageNotReadable(ex, headers, status, request);
+	}
+
+	private static String invalidValueMessage(Class<?> targetType) {
+		if (targetType != null && targetType.isEnum()) {
+			return "must be one of " + Arrays.toString(targetType.getEnumConstants());
+		}
+		return "has an invalid value";
+	}
+
 	@ExceptionHandler(FieldValidationException.class)
 	ProblemDetail handleFieldValidation(FieldValidationException ex) {
 		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, VALIDATION_FAILED);
@@ -61,6 +91,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	// Backstop for races the service pre-checks cannot see, e.g. two simultaneous sign-ups with one email.
 	@ExceptionHandler(DataIntegrityViolationException.class)
 	ProblemDetail handleDataIntegrity(DataIntegrityViolationException ex) {
+		// Logged so a constraint broken by a bug (not a client race) still shows up.
+		log.warn("Data integrity violation mapped to 409: {}", ex.getMostSpecificCause().getMessage());
 		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Request conflicts with existing data");
 	}
 

@@ -66,11 +66,31 @@ class TaskControllerTest {
 	}
 
 	@Test
-	void invalidStatusInBodyIsA400() throws Exception {
+	void invalidStatusInBodyIsA400NamingTheFieldAndAllowedValues() throws Exception {
 		mvc.perform(post("/api/users/1/tasks").contentType(MediaType.APPLICATION_JSON)
 						.content("{\"title\":\"t\",\"status\":\"FINISHED\"}"))
 				.andExpect(status().isBadRequest())
-				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(jsonPath("$.detail").value("Validation failed"))
+				.andExpect(jsonPath("$.errors[0].field").value("status"))
+				.andExpect(jsonPath("$.errors[0].message").value("must be one of [TODO, IN_PROGRESS, DONE]"));
+	}
+
+	@Test
+	void invalidDateInBodyIsA400NamingTheField() throws Exception {
+		mvc.perform(post("/api/users/1/tasks").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"title\":\"t\",\"dueDate\":\"2026-13-45\"}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors[0].field").value("dueDate"))
+				.andExpect(jsonPath("$.errors[0].message").value("has an invalid value"));
+	}
+
+	@Test
+	void unparseableJsonIsAPlain400() throws Exception {
+		mvc.perform(post("/api/users/1/tasks").contentType(MediaType.APPLICATION_JSON).content("{\"title\":"))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(jsonPath("$.errors").doesNotExist());
 	}
 
 	@Test

@@ -7,6 +7,7 @@ import io.github.moorehaww.taskmanager.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -55,6 +56,16 @@ class UserControllerTest {
 						.content("{\"name\":\"Ada\",\"email\":\"ada@example.com\"}"))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.detail").value("Email is already registered"));
+	}
+
+	@Test
+	void concurrentDuplicateCaughtByTheDatabaseIsA409() throws Exception {
+		when(userService.create(any())).thenThrow(new DataIntegrityViolationException("uk_users_email"));
+
+		mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"name\":\"Ada\",\"email\":\"ada@example.com\"}"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.detail").value("Request conflicts with existing data"));
 	}
 
 	@Test
