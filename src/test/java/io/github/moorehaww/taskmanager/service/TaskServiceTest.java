@@ -13,9 +13,13 @@ import io.github.moorehaww.taskmanager.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -26,6 +30,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -139,6 +144,31 @@ class TaskServiceTest {
 		when(users.existsById(9L)).thenReturn(false);
 
 		assertThatThrownBy(() -> service.list(9L, null, Pageable.unpaged())).isInstanceOf(NotFoundException.class);
+	}
+
+	@Test
+	void listAddsIdAsTiebreakerAfterTheClientSort() {
+		when(users.existsById(1L)).thenReturn(true);
+		when(tasks.findByUserId(eq(1L), any())).thenReturn(Page.empty());
+
+		service.list(1L, null, PageRequest.of(2, 10, Sort.by("status")));
+
+		ArgumentCaptor<Pageable> used = ArgumentCaptor.forClass(Pageable.class);
+		verify(tasks).findByUserId(eq(1L), used.capture());
+		assertThat(used.getValue().getPageNumber()).isEqualTo(2);
+		assertThat(used.getValue().getPageSize()).isEqualTo(10);
+		assertThat(used.getValue().getSort()).isEqualTo(Sort.by("status").and(Sort.by(Sort.Direction.DESC, "id")));
+	}
+
+	@Test
+	void listKeepsASortThatAlreadyEndsWithId() {
+		when(users.existsById(1L)).thenReturn(true);
+		Pageable byIdDesc = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "id"));
+		when(tasks.findByUserIdAndStatus(1L, TaskStatus.DONE, byIdDesc)).thenReturn(Page.empty());
+
+		service.list(1L, TaskStatus.DONE, byIdDesc);
+
+		verify(tasks).findByUserIdAndStatus(1L, TaskStatus.DONE, byIdDesc);
 	}
 
 	@Test

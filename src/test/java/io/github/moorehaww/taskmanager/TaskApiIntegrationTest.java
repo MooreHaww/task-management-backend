@@ -71,6 +71,10 @@ class TaskApiIntegrationTest {
 				.andExpect(jsonPath("$.page.totalElements").value(3))
 				.andExpect(jsonPath("$.page.totalPages").value(2));
 
+		mvc.perform(get(tasks).param("size", "500"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.page.size").value(100));
+
 		mvc.perform(get(tasks).param("status", "IN_PROGRESS"))
 				.andExpect(jsonPath("$.page.totalElements").value(1))
 				.andExpect(jsonPath("$.content[0].id").value(second));

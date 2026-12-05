@@ -11,7 +11,9 @@ import io.github.moorehaww.taskmanager.exception.NotFoundException;
 import io.github.moorehaww.taskmanager.repository.TaskRepository;
 import io.github.moorehaww.taskmanager.repository.UserRepository;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,6 +56,11 @@ public class TaskService {
 	public Page<TaskResponse> list(Long userId, TaskStatus status, Pageable pageable) {
 		if (!users.existsById(userId)) {
 			throw userNotFound(userId);
+		}
+		// Rows tied on the client's sort key (e.g. status) need a unique last key, or pages can overlap or skip rows.
+		if (pageable.isPaged() && pageable.getSort().getOrderFor("id") == null) {
+			pageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+					pageable.getSort().and(Sort.by(Sort.Direction.DESC, "id")));
 		}
 		Page<Task> page = status == null
 				? tasks.findByUserId(userId, pageable)
