@@ -172,6 +172,12 @@ class TaskServiceTest {
 	}
 
 	@Test
+	void pageOffsetBeyondIntRangeIsRejected() {
+		assertThatThrownBy(() -> service.list(1L, null, PageRequest.of(Integer.MAX_VALUE, 100)))
+				.isInstanceOfSatisfying(FieldValidationException.class, e -> assertThat(e.getField()).isEqualTo("page"));
+	}
+
+	@Test
 	void deleteRemovesTheOwnedTask() {
 		Task task = givenTaskWithDueDate(null);
 

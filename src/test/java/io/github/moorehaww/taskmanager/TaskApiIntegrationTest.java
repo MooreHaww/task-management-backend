@@ -127,6 +127,25 @@ class TaskApiIntegrationTest {
 	}
 
 	@Test
+	void oversizedBodyIsRejectedWith413() throws Exception {
+		long owner = createUser();
+		String body = "{\"title\":\"t\",\"description\":\"" + "x".repeat(100_000) + "\"}";
+
+		mvc.perform(post("/api/users/" + owner + "/tasks").contentType(MediaType.APPLICATION_JSON).content(body))
+				.andExpect(status().is(413))
+				.andExpect(jsonPath("$.detail").value("Request body is too large"));
+	}
+
+	@Test
+	void hugePageNumberIsA400NotA500() throws Exception {
+		long owner = createUser();
+
+		mvc.perform(get("/api/users/" + owner + "/tasks").param("page", "2147483647").param("size", "100"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors[0].field").value("page"));
+	}
+
+	@Test
 	void openApiDocumentsCreatesAs201AndJsonResponses() throws Exception {
 		mvc.perform(get("/v3/api-docs"))
 				.andExpect(status().isOk())

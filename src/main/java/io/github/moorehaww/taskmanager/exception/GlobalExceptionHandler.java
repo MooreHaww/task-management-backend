@@ -1,5 +1,6 @@
 package io.github.moorehaww.taskmanager.exception;
 
+import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.exc.StreamConstraintsException;
 import tools.jackson.databind.exc.MismatchedInputException;
 
 import java.util.Arrays;
@@ -52,6 +54,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@Override
 	protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
 			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		if (ex.getCause() instanceof StreamConstraintsException) {
+			ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE, "Request body is too large");
+			return handleExceptionInternal(ex, body, headers, HttpStatus.CONTENT_TOO_LARGE, request);
+		}
 		if (ex.getCause() instanceof MismatchedInputException cause && !cause.getPath().isEmpty()) {
 			String field = cause.getPath().stream()
 					.map(JacksonException.Reference::getPropertyName)
@@ -91,8 +97,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	// Backstop for races the service pre-checks cannot see, e.g. two simultaneous sign-ups with one email.
 	@ExceptionHandler(DataIntegrityViolationException.class)
 	ProblemDetail handleDataIntegrity(DataIntegrityViolationException ex) {
-		// Logged so a constraint broken by a bug (not a client race) still shows up.
-		log.warn("Data integrity violation mapped to 409: {}", ex.getMostSpecificCause().getMessage());
+		// Logged so a constraint broken by a bug (not a client race) still shows up. Only the constraint name:
+		// the database message contains the offending value (e.g. a user's email).
+		String constraint = ex.getCause() instanceof ConstraintViolationException cause && cause.getConstraintName() != null
+				? cause.getConstraintName()
+				: "unknown";
+		log.warn("Data integrity violation mapped to 409 (constraint: {})", constraint);
 		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Request conflicts with existing data");
 	}
 

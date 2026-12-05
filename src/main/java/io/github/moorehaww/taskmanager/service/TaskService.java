@@ -54,6 +54,10 @@ public class TaskService {
 
 	@Transactional(readOnly = true)
 	public Page<TaskResponse> list(Long userId, TaskStatus status, Pageable pageable) {
+		// JPA query offsets are ints; a bigger page * size would fail deep in the query as a 500.
+		if (pageable.isPaged() && pageable.getOffset() > Integer.MAX_VALUE) {
+			throw new FieldValidationException("page", "is too large for the requested size");
+		}
 		if (!users.existsById(userId)) {
 			throw userNotFound(userId);
 		}
