@@ -115,3 +115,7 @@ with Java 21, with the dependencies already downloaded.
   sequential.
 - **Swagger is public.** The Swagger UI and `/v3/api-docs` are enabled and open.
 - **In-memory only.** The database is H2 in memory, so all data is lost when the app stops.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
