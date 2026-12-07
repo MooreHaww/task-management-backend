@@ -89,7 +89,7 @@ flowchart LR
     Service -->|entities| Repository
     Repository -->|JPA / SQL| DB[(H2 in memory)]
     Service -->|response DTO| Controller
-    Controller -.->|thrown exceptions| Handler[GlobalExceptionHandler]
+    Controller -.->|thrown exceptions| Handler[Error handler]
     Service -.->|thrown exceptions| Handler
     Handler -.->|ProblemDetail JSON| Client
 ```
