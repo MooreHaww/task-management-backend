@@ -82,6 +82,18 @@ The code is split into three layers under `src/main/java/io/github/moorehaww/tas
 - **Service:** holds the business rules and transactions, and returns response DTOs (never entities).
 - **Repository:** Spring Data JPA interfaces with derived queries, over a schema defined by Flyway SQL migrations.
 
+```mermaid
+flowchart LR
+    Client -->|HTTP JSON| Controller
+    Controller -->|validated request DTO| Service
+    Service -->|entities| Repository
+    Repository -->|JPA / SQL| DB[(H2 in memory)]
+    Service -->|response DTO| Controller
+    Controller -.->|thrown exceptions| Handler[GlobalExceptionHandler]
+    Service -.->|thrown exceptions| Handler
+    Handler -.->|ProblemDetail JSON| Client
+```
+
 The reasons behind the main choices are in the decision records in [`docs/adr/`](docs/adr/):
 
 - [0001: Identify the user by an id in the URL, with no login](docs/adr/0001-identify-users-by-id-in-the-url.md)
